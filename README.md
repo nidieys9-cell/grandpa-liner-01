@@ -1,5 +1,7 @@
 # Grandpa's Funniest One-Liner
 
+[![make.fun](https://make.fun/badge/u-quiet-sparrow-22-9206-grandpa-s-funniest-one-liner-bf7529db)](https://make.fun/badge/u-quiet-sparrow-22-9206-grandpa-s-funniest-one-liner-bf7529db)
+
 Entry program for the make.fun competition
 `u-quiet-sparrow-22-9206-grandpa-s-funniest-one-liner-bf7529db`:
 the funniest one-line text a grandpa would send, at most 200 characters,

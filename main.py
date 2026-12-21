@@ -34,22 +34,41 @@ ENTRY = (
 )
 
 
-def validate(text: str) -> None:
-    """Enforce the competition gate before anything is written."""
+def _check_shape(text: str) -> None:
+    """Check the one-line shape: no blank text, padding, or line breaks."""
     if not text or not text.strip():
         raise ValueError("entry is empty or only whitespace")
     if text != text.strip():
         raise ValueError("entry has leading or trailing whitespace")
     if "\n" in text or "\r" in text:
         raise ValueError("entry must be a single line")
+
+
+def _check_characters(text: str) -> None:
+    """Check spacing and reject tabs/control characters the gate forbids."""
     if "\t" in text:
         raise ValueError("entry must not contain tabs")
     if "  " in text:
         raise ValueError("entry must use single spaces between words")
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text):
         raise ValueError("entry must not contain control characters")
+
+
+def _check_length(text: str) -> None:
+    """Check the 1-200 character gate, counting characters not bytes."""
     if not 1 <= len(text) <= 200:
         raise ValueError(f"entry is {len(text)} characters, gate is 1-200")
+
+
+def validate(text: str) -> None:
+    """Enforce the competition gate before anything is written.
+
+    Split into shape, character, and length checks so a failure message
+    points at exactly which gate rule the entry broke.
+    """
+    _check_shape(text)
+    _check_characters(text)
+    _check_length(text)
 
 
 def main() -> int:
@@ -59,14 +78,27 @@ def main() -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    out = Path(os.environ.get("ENTRY_OUTPUT", "/output/entry.txt"))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    data = ENTRY.encode("utf-8")
-    out.write_bytes(data)
+    # An empty ENTRY_OUTPUT override would silently mean "current
+    # directory"; treat it as unset so the default path still applies.
+    out = Path(os.environ.get("ENTRY_OUTPUT") or "/output/entry.txt")
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        data = ENTRY.encode("utf-8")
+        out.write_bytes(data)
+        written = out.read_bytes()
+    except OSError as exc:
+        print(f"error: cannot write entry to {out}: {exc}", file=sys.stderr)
+        return 1
 
-    written = out.read_bytes()
+    # Verify bytes, then re-validate the decoded text so a truncated or
+    # re-encoded file is caught even if it happens to look plausible.
     if written != data:
         print("error: read-back does not match entry", file=sys.stderr)
+        return 1
+    try:
+        validate(written.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        print(f"error: read-back failed validation: {exc}", file=sys.stderr)
         return 1
 
     print(written.decode("utf-8"))
